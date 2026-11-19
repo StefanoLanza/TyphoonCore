@@ -3,8 +3,9 @@
 
 namespace Typhoon {
 
-HandleAllocator::HandleAllocator(size_t reservedCapacity)
-    : freeHandle(invalidIndex) {
+HandleAllocator::HandleAllocator(HeapAllocator& allocator, size_t reservedCapacity)
+    : entries { allocator }
+    , freeHandle { invalidIndex } {
 	entries.reserve(reservedCapacity);
 }
 
@@ -65,7 +66,9 @@ void HandleAllocator::releaseAll() {
 	freeHandle = invalidIndex;
 }
 
-DenseIndexMap::DenseIndexMap(size_t reservedCapacity) {
+DenseIndexMap::DenseIndexMap(HeapAllocator& allocator, size_t reservedCapacity)
+    : sparseToDense { allocator }
+    , denseToSparse { allocator } {
 	sparseToDense.reserve(reservedCapacity);
 	denseToSparse.reserve(reservedCapacity);
 }

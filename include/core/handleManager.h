@@ -1,6 +1,7 @@
 #pragma once
 
 #include "handle.h"
+#include <core/heapVector.h>
 #include <cstddef>
 #include <vector>
 
@@ -8,7 +9,7 @@ namespace Typhoon {
 
 class HandleAllocator final {
 public:
-	explicit HandleAllocator(size_t reservedCapacity = 0);
+	explicit HandleAllocator(HeapAllocator& allocator, size_t reservedCapacity = 0);
 
 	Handle acquire();
 	void   release(Handle handle);
@@ -24,15 +25,15 @@ private:
 	};
 	static_assert(sizeof(Entry) == sizeof(uint32_t));
 
-	std::vector<Entry> entries;
-	uint32_t           freeHandle;
+	HeapVector<Entry> entries;
+	uint32_t          freeHandle;
 };
 
 class DenseIndexMap final {
 public:
 	using Index = uint32_t;
 
-	explicit DenseIndexMap(size_t reservedCapacity = 0);
+	explicit DenseIndexMap(HeapAllocator& allocator, size_t reservedCapacity = 0);
 
 	Index           insert(Handle handle);
 	Index           remove(Handle handle);
@@ -49,9 +50,9 @@ private:
 	void ensureSparseCapacity(uint32_t handleIndex);
 
 	// Handle index -> dense index.
-	std::vector<Index> sparseToDense;
+	HeapVector<Index> sparseToDense;
 	// Dense index -> complete Handle.
-	std::vector<uint32_t> denseToSparse;
+	HeapVector<uint32_t> denseToSparse;
 };
 
 } // namespace Typhoon
