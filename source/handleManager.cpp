@@ -5,30 +5,25 @@ namespace Typhoon {
 
 HandleAllocator::HandleAllocator(HeapAllocator& allocator, size_t reservedCapacity)
     : entries { allocator }
-    , freeHandle { invalidIndex } {
+    , freeListHead { endOfList } {
 	entries.reserve(reservedCapacity);
 }
 
 Handle HandleAllocator::acquire() {
-	uint32_t index;
-
-	if (freeHandle != invalidIndex) {
-		index = freeHandle;
-		Entry& entry = entries[index];
-		freeHandle = entry.nextFree;
-		// An allocated entry is marked by InvalidIndex.
-		entry.nextFree = invalidIndex;
+	if (freeListHead != endOfList) {
+		uint32_t index = freeListHead;
+		Entry&   entry = entries[index];
+		freeListHead = entry.next;
+		entry.next = allocatedMarker;
 		return Handle(index, entry.generation);
 	}
 
-	index = static_cast<uint32_t>(entries.size());
-
+	uint32_t index = static_cast<uint32_t>(entries.size());
 	// 24 bits are available for the index.
-	assert(index < invalidIndex);
-
+	assert(index < endOfList);
 	entries.push_back({
-	    invalidIndex, // nextFree: allocated
-	    1             // generation
+	    allocatedMarker, // nextFree: allocated
+	    1                // generation
 	});
 
 	return Handle { index, 1 };
@@ -38,18 +33,11 @@ void HandleAllocator::release(Handle handle) {
 	assert(isValid(handle));
 
 	Entry& entry = entries[handle.index];
-
 	// Advance generation so previously issued handles become stale
-	entry.generation = static_cast<uint8_t>(entry.generation + 1);
-
-	// Generation 0 is reserved for null handles
-	if (entry.generation == 0) {
-		entry.generation = 1;
-	}
-
+	entry.generation = nextGeneration(entry.generation);
 	// Put this entry at the head of the free list
-	entry.nextFree = freeHandle;
-	freeHandle = handle.index;
+	entry.next = freeListHead;
+	freeListHead = handle.index;
 }
 
 bool HandleAllocator::isValid(Handle handle) const {
@@ -58,12 +46,24 @@ bool HandleAllocator::isValid(Handle handle) const {
 	}
 	const Entry& entry = entries[handle.index];
 	// Note: a null handle has generation == 0, which always fails the next check since entry.generation >= 1
-	return entry.nextFree == invalidIndex && entry.generation == handle.generation;
+	return entry.next == allocatedMarker && entry.generation == handle.generation;
 }
 
 void HandleAllocator::releaseAll() {
+#if 1
+	freeListHead = endOfList;
+	for (uint32_t i = static_cast<uint32_t>(entries.size()); i-- > 0;) {
+		Entry& entry = entries[i];
+		if (entry.next == allocatedMarker) {
+			entry.generation = nextGeneration(entry.generation); // invalidate outstanding handles
+		}
+		entry.next = freeListHead;
+		freeListHead = i;
+	}
+#else
 	entries.clear();
-	freeHandle = invalidIndex;
+	freeListHead = invalidIndex;
+#endif
 }
 
 DenseIndexMap::DenseIndexMap(HeapAllocator& allocator, size_t reservedCapacity)

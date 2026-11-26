@@ -70,10 +70,6 @@ uint32_t hash32(const char* str) {
 	return hash32(str, std::strlen(str));
 }
 
-uint32_t hash32(std::string_view str) {
-	return hash32(str.data(), str.length());
-}
-
 uint64_t hash64(const char* data, size_t len) {
 	return std::hash<std::string_view> {}(std::string_view { data, len });
 }

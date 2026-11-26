@@ -116,6 +116,10 @@ public:
 		--_size;
 	}
 
+	void pop_front() {
+		erase(begin());
+	}
+
 	template <typename... Args>
 	T& emplace_back(Args&&... args) {
 		if (_size == _cap) {

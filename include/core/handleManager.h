@@ -3,7 +3,7 @@
 #include "handle.h"
 #include <core/heapVector.h>
 #include <cstddef>
-#include <vector>
+#include <limits>
 
 namespace Typhoon {
 
@@ -17,16 +17,22 @@ public:
 	void   releaseAll();
 
 private:
-	static constexpr uint32_t invalidIndex = 0x00FFFFFFu;
+	static constexpr uint32_t indexMask = 0x00FFFFFFu;
+	static constexpr uint32_t allocatedMarker = indexMask; // stored in Entry::next
+	static constexpr uint32_t endOfList = indexMask - 1;   // free list terminator
+
+	static uint32_t nextGeneration(uint32_t generation) {
+		return (generation % 255) + 1; // cycles 1..255, 0 stays reserved for null
+	}
 
 	struct Entry {
-		uint32_t nextFree : 24;
+		uint32_t next : 24;
 		uint32_t generation : 8;
 	};
 	static_assert(sizeof(Entry) == sizeof(uint32_t));
 
 	HeapVector<Entry> entries;
-	uint32_t          freeHandle;
+	uint32_t          freeListHead;
 };
 
 class DenseIndexMap final {
