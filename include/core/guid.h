@@ -18,6 +18,9 @@ public:
 	[[nodiscard]] constexpr bool isValid() const {
 		return value != 0;
 	}
+	[[nodiscard]] constexpr bool isNull() const {
+		return value == 0;
+	}
 
 private:
 	uint32_t value;

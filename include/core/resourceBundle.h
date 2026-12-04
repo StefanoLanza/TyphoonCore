@@ -43,9 +43,4 @@ std::span<const Id> ResourceBundle<Id>::getResources() const {
 	return resources;
 }
 
-struct ResourceMetaDataNew {
-	std::string_view name;
-	std::string_view path;
-};
-
 } // namespace Typhoon

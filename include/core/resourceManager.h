@@ -11,7 +11,7 @@ namespace Typhoon {
 
 class Logger;
 
-struct ResourceMetaData {
+struct ResourceMetaDataOld {
 	std::string name;
 	std::string path;
 };
@@ -51,7 +51,7 @@ public:
 
 	const ResourcePtr& GetResource(size_t index) const;
 
-	const ResourceMetaData& GetMetaData(size_t index) const;
+	const ResourceMetaDataOld& GetMetaData(size_t index) const;
 
 	ResourceVector& GetResources() {
 		return m_resources;
@@ -79,11 +79,11 @@ private:
 	void DeleteAt(size_t index);
 
 private:
-	std::vector<Handle>           m_hashTable;
-	ResourceVector                m_resources;
-	std::vector<ResourceMetaData> m_metaDataVec;
-	std::vector<uint8_t>          m_persistent;
-	DeleteCallback                m_deleteCallback;
+	std::vector<Handle>              m_hashTable;
+	ResourceVector                   m_resources;
+	std::vector<ResourceMetaDataOld> m_metaDataVec;
+	std::vector<uint8_t>             m_persistent;
+	DeleteCallback                   m_deleteCallback;
 };
 
 } // namespace Typhoon

@@ -66,7 +66,7 @@ inline const typename ResourceManager<R>::ResourcePtr& ResourceManager<R>::GetRe
 }
 
 template <class R>
-inline const ResourceMetaData& ResourceManager<R>::GetMetaData(size_t index) const {
+inline const ResourceMetaDataOld& ResourceManager<R>::GetMetaData(size_t index) const {
 	return m_metaDataVec[index];
 }
 
@@ -134,7 +134,7 @@ void ResourceManager<R>::Register(const ResourcePtr& res, std::string_view name,
 	m_persistent.push_back(isPersistent);
 
 	// Save meta data
-	ResourceMetaData metaData;
+	ResourceMetaDataOld metaData;
 #ifndef _FINAL
 	metaData.name = name;
 	metaData.path = path;
