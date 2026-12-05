@@ -2,9 +2,8 @@
 #include <core/guid.h>
 #include <core/hash.h>
 #include <core/heapVector.h>
-#include <core/resourceMetaData.h>
-
 #include <core/resourceId.h>
+#include <core/resourceMetaData.h>
 
 #include <cassert>
 #include <functional>
@@ -16,6 +15,7 @@ template <class ResourceType, class IdType>
 class ResourceManager final {
 public:
 	using ReleaseCallback = std::function<void(ResourceType& resource, std::string_view resName, int slotIndex)>;
+	using ExecuteCallback = std::function<void(ResourceType& resource, std::string_view resName, std::string_view path)>;
 
 	explicit ResourceManager(HeapAllocator& allocator)
 	    : allocator { allocator }
@@ -23,26 +23,40 @@ public:
 	    , slots { allocator } {
 	}
 
-	// Check if the resource with this name has already been registered
-	[[nodiscard]] IdType findResource(std::string_view name, GUID bundleGUID) {
-		assert(! name.empty());
+	// Check if the resource with this name has already been registered. If so, associate a bundle with it
+	[[nodiscard]] IdType addToBundle(std::string_view resourceName, GUID bundleGUID) {
+		assert(! resourceName.empty());
 
 		int bi = newBundle(bundleGUID);
 		assert(bi >= 0);
 
-		if (auto id = findByName(name); id) {
+		if (auto id = findByName(resourceName); id) {
 			slots[id.index()].bundleMask |= (1u << bi);
 			return id;
 		}
 		return {};
 	}
 
-	[[nodiscard]] IdType createResource(std::string_view name, std::string_view path, GUID ownerGUID, ResourceType&& resource) {
-		assert(! name.empty());
+	void addToBundle(IdType id, GUID bundleGUID) {
+		if (! id.isValid()) {
+			return;
+		}
 
-		int bi = newBundle(ownerGUID);
+		int bi = newBundle(bundleGUID);
 		assert(bi >= 0);
-		uint32 bundleBit = 1u << bi;
+
+		slots[id.index()].bundleMask |= (1u << bi);
+	}
+
+	[[nodiscard]] IdType createResource(std::string_view resourceName, std::string_view path, GUID bundleGUID, ResourceType&& resource) {
+		assert(! resourceName.empty());
+
+		uint32 bundleBit = 0;
+		if (bundleGUID) {
+			int bi = newBundle(bundleGUID);
+			assert(bi >= 0);
+			bundleBit = 1u << bi;
+		}
 
 		uint32 index = 0;
 		if (freeHead != c_invalidSlot) {
@@ -54,12 +68,13 @@ public:
 			index = (uint32)slots.size();
 			slots.emplace_back();
 			slots.back().generation = 0;
+			slots.back().bundleMask = 0;
 			resources.emplace_back(std::move(resource));
 		}
 
 		slots[index] = {
-			std::string { name }, std::string { path }, slots[index].bundleMask | bundleBit, slots[index].generation, c_invalidSlot,
-			hash32(name),         resourceCount,
+			std::string { resourceName }, std::string { path }, slots[index].bundleMask | bundleBit, slots[index].generation, c_invalidSlot,
+			hash32(resourceName),         resourceCount,
 		};
 		++resourceCount;
 		return IdType::make(index, slots[index].generation);
@@ -69,11 +84,11 @@ public:
 		releaseResource(id.index(), cbk);
 	}
 
-	[[nodiscard]] IdType findByName(std::string_view name) const {
-		uint32 nameHash = hash32(name);
+	[[nodiscard]] IdType findByName(std::string_view resourceName) const {
+		uint32 nameHash = hash32(resourceName);
 		for (uint32 i = 0; i < resources.size(); ++i) {
 			const Slot& slot = slots[i];
-			if (slot.nameHash == nameHash && slot.name == name) {
+			if (slot.nameHash == nameHash && slot.name == resourceName) {
 				assert(slot.compactIndex >= 0);
 				return IdType::make(i, slot.generation);
 			}
@@ -81,10 +96,10 @@ public:
 		return {};
 	}
 
-	void removeResourcesOwnedBy(GUID ownerGUID, ReleaseCallback&& cbk = {}) {
-		int bi = findBundle(ownerGUID);
+	bool deleteBundle(GUID bundleGUID, const ReleaseCallback& cbk = {}) {
+		int bi = findBundle(bundleGUID);
 		if (bi < 0) {
-			return; // bundle was not registered
+			return false; // bundle was not registered
 		}
 
 		uint32 bundleBit = (1 << bi);
@@ -93,14 +108,17 @@ public:
 		}
 		bundles[bi] = nullGUID;
 
+		bool res = false;
 		for (uint32 i = 0; i < resources.size(); ++i) {
 			if (slots[i].bundleMask & bundleBit) {
 				slots[i].bundleMask &= ~bundleBit;
 				if (0 == slots[i].bundleMask) {
 					releaseResource(i, cbk);
+					res = true;
 				}
 			}
 		}
+		return res; // true if at least one resource has been deleted
 	}
 
 	[[nodiscard]] const ResourceType* tryGetResource(IdType id) const {
@@ -142,11 +160,18 @@ public:
 		return slots[id.index()].compactIndex;
 	}
 
+	void forEach(const ExecuteCallback& cbk) {
+		for (int i = 0; i < resourceCount; ++i) {
+			int slotIdx = slotIndexOf(i); // TODO optimize out
+			cbk(resources[slotIdx], slots[slotIdx].name, slots[slotIdx].path);
+		}
+	}
+
 private:
 	struct Slot {
 		std::string name; // TODO 40 bytes, use another representation, null terminated or with count
 		std::string path;
-		uint32      bundleMask; // 1 bit per bundle, bit i is set if bundle[i] owns this resource
+		uint32      bundleMask; // 1 bit per bundle, bit i is 1 if bundle[i] owns this resource
 		uint32      generation;
 		uint32      nextFree;
 		uint32      nameHash;
@@ -210,7 +235,7 @@ private:
 		return ~0u;
 	}
 
-	int findBundle(GUID guid) {
+	[[nodiscard]] int findBundle(GUID guid) {
 		if (lastBundle >= 0 && bundles[lastBundle] == guid) { // accelerate search
 			return lastBundle;
 		}
@@ -223,19 +248,26 @@ private:
 		return -1;
 	}
 
-	int newBundle(GUID guid) {
+	[[nodiscard]] int newBundle(GUID guid) {
+		assert(guid.isValid());
+
 		if (lastBundle >= 0 && bundles[lastBundle] == guid) { // accelerate search
 			return lastBundle;
 		}
+		int freeIdx = -1;
 		for (int i = 0; i < std::size(bundles); ++i) {
-			if (bundles[i].isNull()) {
-				bundles[i] = guid;
+			if (bundles[i] == guid) {
 				lastBundle = i;
 				return i;
 			}
+			if (freeIdx == -1 && bundles[i].isNull()) {
+				freeIdx = i;
+			}
 		}
-		assert(false);
-		return -1;
+		assert(freeIdx >= 0 && "Maximum 32 resource bundles are supported");
+		bundles[freeIdx] = guid;
+		lastBundle = freeIdx;
+		return freeIdx;
 	}
 
 public:

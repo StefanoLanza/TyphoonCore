@@ -21,6 +21,9 @@ public:
 	[[nodiscard]] constexpr bool isNull() const {
 		return value == 0;
 	}
+	[[nodiscard]] constexpr operator bool() const {
+		return value != 0;
+	}
 
 private:
 	uint32_t value;

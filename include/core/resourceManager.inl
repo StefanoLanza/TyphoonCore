@@ -5,7 +5,7 @@
 namespace Typhoon {
 
 template <class R>
-ResourceManager<R>::ResourceManager(size_t capacity) {
+OldResourceManager<R>::OldResourceManager(size_t capacity) {
 	if (capacity) {
 		m_hashTable.reserve(capacity);
 		m_resources.reserve(capacity);
@@ -14,64 +14,64 @@ ResourceManager<R>::ResourceManager(size_t capacity) {
 }
 
 template <class R>
-ResourceManager<R>::~ResourceManager() = default;
+OldResourceManager<R>::~OldResourceManager() = default;
 
 template <class R>
-void ResourceManager<R>::SetDeleteCallback(DeleteCallback&& callback) {
+void OldResourceManager<R>::SetDeleteCallback(DeleteCallback&& callback) {
 	m_deleteCallback = std::move(callback);
 }
 
 template <class R>
-typename ResourceManager<R>::Handle ResourceManager<R>::GetHandle(std::string_view name) const {
+typename OldResourceManager<R>::Handle OldResourceManager<R>::GetHandle(std::string_view name) const {
 	return hash32(name.data(), name.size());
 }
 
 template <class R>
-typename ResourceManager<R>::ResourcePtr ResourceManager<R>::Find(Handle handle) const {
+typename OldResourceManager<R>::ResourcePtr OldResourceManager<R>::Find(Handle handle) const {
 	auto it = std::find(m_hashTable.begin(), m_hashTable.end(), handle);
 	auto dist = std::distance(m_hashTable.begin(), it);
 	return it == m_hashTable.end() ? nullptr : *(m_resources.begin() + dist);
 }
 
 template <class R>
-typename ResourceManager<R>::ResourcePtr ResourceManager<R>::Find(std::string_view name) const {
+typename OldResourceManager<R>::ResourcePtr OldResourceManager<R>::Find(std::string_view name) const {
 	return Find(GetHandle(name));
 }
 
 template <class R>
-int ResourceManager<R>::FindIndex(Handle handle) const {
+int OldResourceManager<R>::FindIndex(Handle handle) const {
 	auto it = std::find(m_hashTable.begin(), m_hashTable.end(), handle);
 	auto dist = std::distance(m_hashTable.begin(), it);
 	return it == m_hashTable.end() ? -1 : static_cast<int>(dist);
 }
 
 template <class R>
-int ResourceManager<R>::FindIndex(std::string_view name) const {
+int OldResourceManager<R>::FindIndex(std::string_view name) const {
 	return FindIndex(GetHandle(name));
 }
 
 template <class R>
-bool ResourceManager<R>::HasResource(std::string_view name) const {
+bool OldResourceManager<R>::HasResource(std::string_view name) const {
 	return Find(name).get() != nullptr;
 }
 
 template <class R>
-inline typename ResourceManager<R>::ResourcePtr& ResourceManager<R>::GetResource(size_t index) {
+inline typename OldResourceManager<R>::ResourcePtr& OldResourceManager<R>::GetResource(size_t index) {
 	return m_resources[index];
 }
 
 template <class R>
-inline const typename ResourceManager<R>::ResourcePtr& ResourceManager<R>::GetResource(size_t index) const {
+inline const typename OldResourceManager<R>::ResourcePtr& OldResourceManager<R>::GetResource(size_t index) const {
 	return m_resources[index];
 }
 
 template <class R>
-inline const ResourceMetaDataOld& ResourceManager<R>::GetMetaData(size_t index) const {
+inline const ResourceMetaDataOld& OldResourceManager<R>::GetMetaData(size_t index) const {
 	return m_metaDataVec[index];
 }
 
 template <class R>
-void ResourceManager<R>::Delete(const ResourcePtr& resource) {
+void OldResourceManager<R>::Delete(const ResourcePtr& resource) {
 	auto it = std::find(m_resources.begin(), m_resources.end(), resource);
 	assert(it != m_resources.end());
 
@@ -80,7 +80,7 @@ void ResourceManager<R>::Delete(const ResourcePtr& resource) {
 }
 
 template <class R>
-void ResourceManager<R>::Delete(const R* resourcePtr) {
+void OldResourceManager<R>::Delete(const R* resourcePtr) {
 	auto it = std::find_if(m_resources.begin(), m_resources.end(), [=](const ResourcePtr& lhs) { return lhs.get() == resourcePtr; });
 	assert(it != m_resources.end());
 
@@ -89,7 +89,7 @@ void ResourceManager<R>::Delete(const R* resourcePtr) {
 }
 
 template <class R>
-void ResourceManager<R>::Delete(std::string_view name) {
+void OldResourceManager<R>::Delete(std::string_view name) {
 	assert(m_hashTable.size() == m_metaDataVec.size());
 	assert(m_hashTable.size() == m_resources.size());
 
@@ -101,7 +101,7 @@ void ResourceManager<R>::Delete(std::string_view name) {
 }
 
 template <class R>
-size_t ResourceManager<R>::RemoveUnrefResources() {
+size_t OldResourceManager<R>::RemoveUnrefResources() {
 	size_t numDeleted = 0;
 	for (size_t index = 0; index < m_resources.size();) {
 		if (! m_persistent[index]) {
@@ -121,7 +121,7 @@ size_t ResourceManager<R>::RemoveUnrefResources() {
 }
 
 template <class R>
-void ResourceManager<R>::Register(const ResourcePtr& res, std::string_view name, std::string_view path, bool isPersistent) {
+void OldResourceManager<R>::Register(const ResourcePtr& res, std::string_view name, std::string_view path, bool isPersistent) {
 	const uint32_t hash = hash32(name.data(), name.length());
 #ifdef _DEBUG
 	if (auto it = std::find(m_hashTable.begin(), m_hashTable.end(), hash); it != m_hashTable.end()) {
@@ -143,7 +143,7 @@ void ResourceManager<R>::Register(const ResourcePtr& res, std::string_view name,
 }
 
 template <class R>
-void ResourceManager<R>::DeleteAt(size_t index) {
+void OldResourceManager<R>::DeleteAt(size_t index) {
 	assert(index < m_metaDataVec.size());
 	assert(index < m_resources.size());
 	assert(index < m_hashTable.size());

@@ -21,7 +21,7 @@ Interface for a resource manager.
 It has methods to register and delete resources, and retrieve them by name, source, type.
 */
 template <class R>
-class ResourceManager final : Uncopyable {
+class OldResourceManager final : Uncopyable {
 public:
 	// Types
 	using ResourcePtr = std::shared_ptr<R>;
@@ -30,8 +30,8 @@ public:
 	using DeleteCallback = std::function<void(R&, const char*)>;
 
 public:
-	explicit ResourceManager(size_t capacity = 0);
-	~ResourceManager();
+	explicit OldResourceManager(size_t capacity = 0);
+	~OldResourceManager();
 
 	void SetDeleteCallback(DeleteCallback&& callback);
 
