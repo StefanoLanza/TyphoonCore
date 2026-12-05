@@ -27,10 +27,9 @@ public:
 	[[nodiscard]] IdType addToBundle(std::string_view resourceName, GUID bundleGUID) {
 		assert(! resourceName.empty());
 
-		int bi = newBundle(bundleGUID);
-		assert(bi >= 0);
-
 		if (auto id = findByName(resourceName); id) {
+			int bi = newBundle(bundleGUID);
+			assert(bi >= 0);
 			slots[id.index()].bundleMask |= (1u << bi);
 			return id;
 		}
@@ -38,9 +37,7 @@ public:
 	}
 
 	void addToBundle(IdType id, GUID bundleGUID) {
-		if (! id.isValid()) {
-			return;
-		}
+		assert(id.isValid());
 
 		int bi = newBundle(bundleGUID);
 		assert(bi >= 0);
@@ -96,6 +93,17 @@ public:
 		return {};
 	}
 
+	bool deleteUnbundled(const ReleaseCallback& cbk = {}) {
+		bool res = false;
+		for (uint32 i = 0; i < resources.size(); ++i) {
+			if (slots[i].compactIndex >= 0 && slots[i].bundleMask == 0) {
+				releaseResource(i, cbk);
+				res = true;
+			}
+		}
+		return res; // true if at least one resource has been deleted
+	}
+
 	bool deleteBundle(GUID bundleGUID, const ReleaseCallback& cbk = {}) {
 		int bi = findBundle(bundleGUID);
 		if (bi < 0) {
@@ -111,6 +119,7 @@ public:
 		bool res = false;
 		for (uint32 i = 0; i < resources.size(); ++i) {
 			if (slots[i].bundleMask & bundleBit) {
+				assert(slots[i].compactIndex >= 0);
 				slots[i].bundleMask &= ~bundleBit;
 				if (0 == slots[i].bundleMask) {
 					releaseResource(i, cbk);
@@ -133,6 +142,15 @@ public:
 		}
 #endif
 		return &resources[id.index()];
+	}
+
+	[[nodiscard]] bool checkId(IdType id) const {
+		if (id.index() >= slots.size()) { // id.isValid() is handled by this check
+			return false;
+		}
+		// Check generation
+		const Slot& slot = slots[id.index()];
+		return (slot.compactIndex >= 0 && slot.generation == id.generation());
 	}
 
 	[[nodiscard]] const ResourceType& getResource(IdType id) const {
@@ -165,6 +183,26 @@ public:
 			int slotIdx = slotIndexOf(i); // TODO optimize out
 			cbk(resources[slotIdx], slots[slotIdx].name, slots[slotIdx].path);
 		}
+	}
+
+	[[nodiscard]] IdType indexToId(int index) const {
+		assert(index >= 0 && index <= (int)resources.size());
+		return IdType::make(index, slots[index].generation);
+	}
+
+	// Maps the n-th alive resource to its slot index.
+	[[nodiscard]] uint32 slotIndexOf(int aliveIndex) const {
+		assert(aliveIndex < resourceCount);
+		for (uint32 i = 0; i < slots.size(); ++i) {
+			if (slots[i].compactIndex >= 0) {
+				if (aliveIndex == 0) {
+					return i;
+				}
+				--aliveIndex;
+			}
+		}
+		assert(false);
+		return ~0u;
 	}
 
 private:
@@ -218,21 +256,6 @@ private:
 			return nullptr;
 		}
 		return &slot;
-	}
-
-	// Maps the n-th alive resource to its slot index.
-	[[nodiscard]] uint32 slotIndexOf(int aliveIndex) const {
-		assert(aliveIndex < resourceCount);
-		for (uint32 i = 0; i < slots.size(); ++i) {
-			if (slots[i].compactIndex >= 0) {
-				if (aliveIndex == 0) {
-					return i;
-				}
-				--aliveIndex;
-			}
-		}
-		assert(false);
-		return ~0u;
 	}
 
 	[[nodiscard]] int findBundle(GUID guid) {
