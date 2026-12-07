@@ -1,4 +1,5 @@
-#include "stringTable.h"
+#include <core/stringTable.h>
+
 #include <cassert>
 #include <core/allocator.h>
 #include <core/hash.h>
@@ -53,7 +54,7 @@ StringId StringTable::insert(std::string_view sv) {
 	while (e != (Index)-1) {
 		const Entry& entry = entries[e];
 		if (entry.hash == hash && entry.len == len) {
-#ifdef _DEBUG
+#ifndef NDEBUG
 			assert(std::memcmp(_buffer + entry.offs, sv.data(), len) == 0 && "hash collision detected");
 #endif
 			return StringId { e };

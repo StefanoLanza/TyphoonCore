@@ -1,5 +1,5 @@
-#include "allocator.h"
-#include "ptrUtil.h"
+#include <core/allocator.h>
+#include <core/ptrUtil.h>
 
 #include <cassert>
 #include <cstdlib>
@@ -35,7 +35,7 @@ size_t HeapAllocator::maxAllocSize() const {
 	return std::numeric_limits<size_t>::max();
 }
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 uint32_t HeapAllocator::getEpoch() const {
 	return 0;
 }
@@ -51,7 +51,7 @@ BufferAllocator::BufferAllocator(void* buffer, size_t bufferSize)
     , curr(buffer)
     , bufferSize(bufferSize)
     , lastAlloc { nullptr }
-#ifdef _DEBUG
+#ifndef NDEBUG
     , epoch(0)
     , backingEpoch(0)
 #endif
@@ -64,7 +64,7 @@ BufferAllocator::BufferAllocator(Allocator& backingAllocator, size_t bufferSize)
     , curr(buffer)
     , bufferSize(bufferSize)
     , lastAlloc { nullptr }
-#ifdef _DEBUG
+#ifndef NDEBUG
     , epoch(0)
     , backingEpoch(backingAllocator.getEpoch())
 #endif
@@ -122,7 +122,7 @@ size_t BufferAllocator::maxAllocSize() const {
 void BufferAllocator::reset() {
 	curr = buffer;
 	lastAlloc = nullptr;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	++epoch;
 #endif
 }
@@ -143,7 +143,7 @@ void* BufferAllocator::getBuffer() const {
 	return buffer;
 }
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 uint32_t BufferAllocator::getEpoch() const {
 	return epoch;
 }
@@ -166,7 +166,7 @@ PagedAllocator::PagedAllocator(Allocator& backingAllocator, size_t pageSize)
     , rootPage(nullptr)
     , currPage(nullptr)
     , lastAllocation(nullptr)
-#ifdef _DEBUG
+#ifndef NDEBUG
     , epoch(0)
     , backingEpoch(0)
 #endif
@@ -242,7 +242,7 @@ size_t PagedAllocator::maxAllocSize() const {
 	return pageSize - sizeof(Page);
 }
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 
 uint32_t PagedAllocator::getEpoch() const {
 	return epoch;
@@ -260,7 +260,7 @@ void PagedAllocator::check(const void* ptr, uint32_t ptrEpoch) {
 #endif
 
 void PagedAllocator::reset() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 
@@ -269,13 +269,13 @@ void PagedAllocator::reset() {
 	}
 	currPage = rootPage;
 	lastAllocation = nullptr;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	++epoch;
 #endif
 }
 
 void PagedAllocator::reset(void* offset) {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 
@@ -297,7 +297,7 @@ inline void* PagedAllocator::getOffset() const {
 
 PagedAllocator::Page* PagedAllocator::allocPage() {
 	// Single allocation for both page and buffer
-#ifdef _DEBUG
+#ifndef NDEBUG
 	backingEpoch = backingAllocator->getEpoch();
 #endif
 
@@ -315,7 +315,7 @@ PagedAllocator::Page* PagedAllocator::allocPage() {
 }
 
 void* PagedAllocator::allocFromPage(Page& page, size_t size, size_t alignment) const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 	size_t freeSize = (pageSize - sizeof(Page)) - pointerDiffU(page.buffer, page.offset);
@@ -343,7 +343,7 @@ size_t PagedAllocator::getAllocatedSize() const {
 	return size;
 }
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 void PagedAllocator::debug() const {
 	for (const Page* page = rootPage; page; page = page->next) {
 		backingAllocator->check(page, backingEpoch);

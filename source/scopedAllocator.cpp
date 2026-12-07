@@ -1,4 +1,4 @@
-#include "scopedAllocator.h"
+#include <core/scopedAllocator.h>
 #include <cassert>
 
 namespace Typhoon {
@@ -7,7 +7,7 @@ struct ScopedAllocator::Finalizer {
 	void (*destructor)(void* ptr);
 	void*      obj;
 	Finalizer* next;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t backingEpoch;
 #endif
 };
@@ -27,7 +27,7 @@ void ScopedAllocator::registerObject(void* obj, Destructor destructor) {
 	f->destructor = destructor;
 	f->obj = obj;
 	f->next = finalizerHead;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	f->backingEpoch = backingAllocator.getEpoch();
 #endif
 	finalizerHead = f;
@@ -41,7 +41,7 @@ void ScopedAllocator::destroyAll() {
 		}
 		next = f->next;
 		last = f->obj;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		assert(backingAllocator.getEpoch() == f->backingEpoch);
 #endif
 	}
@@ -51,7 +51,7 @@ void ScopedAllocator::destroyAll() {
 	finalizerHead = nullptr;
 }
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 uint32_t ScopedAllocator::getEpoch() const {
 	return backingAllocator.getEpoch();
 }

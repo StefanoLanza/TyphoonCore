@@ -63,7 +63,7 @@ public:
 		o._data = nullptr;
 		o._size = 0;
 		o._cap = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		_epoch = o._epoch;
 		o._epoch = 0;
 #endif
@@ -79,7 +79,7 @@ public:
 			o._data = nullptr;
 			o._size = 0;
 			o._cap = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 			_epoch = o._epoch;
 			o._epoch = 0;
 #endif
@@ -112,7 +112,7 @@ public:
 		if (_size == _cap) {
 			grow();
 		}
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		T* slot = ::new (_data + _size) T(std::forward<Args>(args)...);
@@ -121,27 +121,27 @@ public:
 	}
 
 	T& operator[](size_t i) {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data[i];
 	}
 	const T& operator[](size_t i) const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data[i];
 	}
 
 	T& front() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		assert(_size);
 		return _data[0];
 	}
 	const T& front() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		assert(_size);
@@ -149,7 +149,7 @@ public:
 	}
 
 	T& back() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		assert(_size > 0);
@@ -157,7 +157,7 @@ public:
 	}
 
 	const T& back() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		assert(_size > 0);
@@ -165,13 +165,13 @@ public:
 	}
 
 	T* data() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
 	}
 	const T* data() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
@@ -198,7 +198,7 @@ public:
 		if (new_size > _cap) {
 			reserve(grow_to(new_size));
 		}
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		if (new_size > _size) {
@@ -214,7 +214,7 @@ public:
 		if (new_size > _cap) {
 			reserve(grow_to(new_size));
 		}
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		if (new_size > _size) {
@@ -237,7 +237,7 @@ public:
 		if (count == 0) {
 			return;
 		}
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 
@@ -272,7 +272,7 @@ public:
 		_data = nullptr;
 		_size = 0;
 		_cap = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		_epoch = 0;
 #endif
 	}
@@ -355,19 +355,19 @@ private:
 		}
 
 		_cap = new_cap;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		_epoch = _allocator->getEpoch();
 #endif
 	}
 
 	void destroyAll() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		std::destroy(_data, _data + _size);
 	}
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 	void debug() const {
 		if (_data) {
 			_allocator->check(_data, _epoch);
@@ -380,7 +380,7 @@ private:
 	T*              _data;
 	size_t          _size;
 	size_t          _cap;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t _epoch = 0;
 #endif
 };

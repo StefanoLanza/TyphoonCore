@@ -1,4 +1,4 @@
-#include "genericMap.h"
+#include <core/genericMap.h>
 #include <cassert>
 
 namespace Typhoon {

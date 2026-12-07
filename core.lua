@@ -3,7 +3,7 @@ project("Core")
 	kind "StaticLib"
 	files { path .. "/**.cpp" }
 	files { path .. "/**.h" }
-	includedirs { path .. "/include", path .. "/include/core", }
+	includedirs { path .. "/include",  }
 	exceptionhandling "Off"
 	rtti "Off"
 	usage "INTERFACE"

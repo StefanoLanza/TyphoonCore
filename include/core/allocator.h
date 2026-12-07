@@ -20,7 +20,7 @@ public:
 	virtual void*  realloc(void* ptr, size_t currSize, size_t newSize, size_t alignment) = 0;
 	virtual void   free(void* ptr, size_t size) = 0;
 	virtual size_t maxAllocSize() const = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	virtual uint32_t getEpoch() const = 0;
 	virtual void     check(const void* ptr, uint32_t ptrEpoch) = 0;
 #endif
@@ -105,7 +105,7 @@ public:
 	void*  realloc(void* ptr, size_t currSize, size_t newSize, size_t alignment) override;
 	void   free(void* ptr, size_t size) override;
 	size_t maxAllocSize() const override;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t getEpoch() const override;
 	void     check(const void* ptr, uint32_t ptrEpoch) override;
 #endif
@@ -125,12 +125,12 @@ public:
 	void   reset(void* offset) override;
 	void*  getOffset() const override;
 	void*  getBuffer() const;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t getEpoch() const override;
 	void     check(const void* ptr, uint32_t ptrEpoch) override;
 #endif
 private:
-#ifdef _DEBUG
+#ifndef NDEBUG
 	void debug() const;
 #endif
 
@@ -140,7 +140,7 @@ private:
 	void*      curr;
 	size_t     bufferSize;
 	void*      lastAlloc;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t epoch;
 	uint32_t backingEpoch;
 #endif
@@ -160,7 +160,7 @@ public:
 	void*  getOffset() const override;
 	size_t getCapacity() const;
 	size_t getAllocatedSize() const;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t getEpoch() const override;
 	void     check(const void* ptr, uint32_t ptrEpoch) override;
 #endif
@@ -177,7 +177,7 @@ private:
 
 	Page* allocPage();
 	void* allocFromPage(Page& page, size_t size, size_t alignment) const;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	void debug() const;
 #endif
 
@@ -187,7 +187,7 @@ private:
 	Page*      rootPage;
 	Page*      currPage;
 	void*      lastAllocation;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t epoch;
 	uint32_t backingEpoch;
 #endif

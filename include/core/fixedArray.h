@@ -57,7 +57,7 @@ public:
 	    , _size(o._size) {
 		o._data = nullptr;
 		o._size = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		_epoch = o._epoch;
 		o._epoch = 0;
 #endif
@@ -71,7 +71,7 @@ public:
 			_size = o._size;
 			o._data = nullptr;
 			o._size = 0;
-#ifdef _DEBUG
+#ifndef NDEBUG
 			_epoch = o._epoch;
 			o._epoch = 0;
 #endif
@@ -112,13 +112,13 @@ public:
 	}
 
 	[[nodiscard]] T* data() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
 	}
 	[[nodiscard]] const T* data() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
@@ -132,37 +132,37 @@ public:
 
 	// ---- iterators ----
 	iterator begin() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
 	}
 	iterator end() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data + _size;
 	}
 	const_iterator begin() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
 	}
 	const_iterator end() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data + _size;
 	}
 	const_iterator cbegin() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data;
 	}
 	const_iterator cend() const {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		return _data + _size;
@@ -170,7 +170,7 @@ public:
 
 private:
 	void freeData() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 		debug();
 #endif
 		if (_data) {
@@ -186,12 +186,12 @@ private:
 		assert(raw);
 		_data = static_cast<T*>(raw);
 		_size = size;
-#ifdef _DEBUG
+#ifndef NDEBUG
 		_epoch = _allocator->getEpoch();
 #endif
 	}
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 	void debug() const {
 		if (_data) {
 			_allocator->check(_data, _epoch);
@@ -203,7 +203,7 @@ private:
 	Allocator* _allocator;
 	T*         _data;
 	size_t     _size;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t _epoch = 0;
 #endif
 };

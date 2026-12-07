@@ -1,6 +1,6 @@
 #if (defined(WIN32) || defined(WIN64))
 
-#include "platform.h"
+#include <core/platform.h>
 #include <cassert>
 #include <ctime>
 #include <filesystem>

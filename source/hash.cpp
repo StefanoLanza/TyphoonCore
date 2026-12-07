@@ -1,4 +1,4 @@
-#include "hash.h"
+#include <core/hash.h>
 #include <cassert>
 #include <cstring>
 

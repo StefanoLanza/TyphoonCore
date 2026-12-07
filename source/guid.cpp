@@ -1,4 +1,4 @@
-#include "guid.h"
+#include <core/guid.h>
 
 namespace Typhoon {
 

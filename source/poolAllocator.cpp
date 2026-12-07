@@ -1,4 +1,4 @@
-#include "poolAllocator.h"
+#include <core/poolAllocator.h>
 
 #include <core/allocator.h>
 #include <core/ptrUtil.h>
@@ -23,7 +23,7 @@ BasePoolAllocator::BasePoolAllocator(Allocator& backingAllocator, size_t maxElem
 }
 
 BasePoolAllocator::~BasePoolAllocator() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 	if (backingAllocator) {
@@ -47,14 +47,14 @@ void BasePoolAllocator::allocateBackingMemory(Allocator& allocator, size_t count
 	backingAllocator = &allocator;
 	maxElements = count;
 	freeHead = invalidIndex;
-#ifdef _DEBUG
+#ifndef NDEBUG
 	epoch = allocator.getEpoch();
 #endif
 	initFreeList();
 }
 
 void* BasePoolAllocator::alloc() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 	if (freeHead == invalidIndex) {
@@ -66,7 +66,7 @@ void* BasePoolAllocator::alloc() {
 }
 
 void BasePoolAllocator::free(void* ptr) {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 	uintptr_t address = reinterpret_cast<uintptr_t>(ptr);
@@ -81,7 +81,7 @@ void BasePoolAllocator::free(void* ptr) {
 }
 
 void BasePoolAllocator::clear() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	debug();
 #endif
 	initFreeList();
@@ -116,7 +116,7 @@ void BasePoolAllocator::initFreeList() {
 }
 
 void BasePoolAllocator::debug() {
-#ifdef _DEBUG
+#ifndef NDEBUG
 	if (backingAllocator) {
 		backingAllocator->check(buffer, epoch);
 	}

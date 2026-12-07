@@ -1,4 +1,4 @@
-#include "memoryUtil.h"
+#include <core/memoryUtil.h>
 #include <cassert>
 
 namespace Typhoon {

@@ -46,7 +46,7 @@ public:
 
 	void destroyAll();
 
-#ifdef _DEBUG
+#ifndef NDEBUG
 	uint32_t getEpoch() const;
 	void     debug() const;
 #endif

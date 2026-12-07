@@ -1,3 +1,3 @@
-#include "heapVector.h"
+#include <core/heapVector.h>
 
 namespace Typhoon {}
