@@ -11,7 +11,6 @@ class SmallString {
 public:
 	SmallString() {
 		storage[0] = 0;
-		hash = 0;
 	}
 
 	SmallString(const char* str);
@@ -21,7 +20,6 @@ public:
 	SmallString<L>& operator=(std::string_view sv);
 
 	void clear() {
-		hash = 0;
 		storage[0] = 0;
 	}
 
@@ -36,12 +34,8 @@ public:
 		return { storage, std::strlen(storage) };
 	}
 
-	uint32_t getHash() const {
-		return hash;
-	}
-
 	bool operator==(const SmallString& str) const {
-		return (hash == str.hash) && (! strcmp(storage, str.storage));
+		return (! strcmp(storage, str.storage));
 	}
 
 	bool operator==(const char* other) const {
@@ -53,8 +47,7 @@ public:
 	}
 
 private:
-	char     storage[L];
-	uint32_t hash;
+	char storage[L];
 };
 
 } // namespace Typhoon
