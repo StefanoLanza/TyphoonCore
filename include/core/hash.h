@@ -9,7 +9,14 @@ namespace Typhoon {
 uint32_t hash32(const char* data, size_t len);
 uint32_t hash32(const char* str);
 uint64_t hash64(const char* data, size_t len);
-uint32_t FNVhash32(const char* data, size_t len);
+
+inline uint32_t hash32(std::string_view sv) {
+	return hash32(sv.data(), sv.size());
+}
+
+inline uint64_t hash64(std::string_view sv) {
+	return hash64(sv.data(), sv.size());
+}
 
 template <class T>
 uint32_t hash32(const T& obj) {
@@ -54,14 +61,12 @@ inline uint32_t hash32Combine(uint32_t seed, uint32_t hash) {
 	return seed ^ (hash + 0x9e3779b9 + (seed << 6) + (seed >> 2));
 }
 
-inline constexpr uint32_t hash32(std::string_view str) {
+inline constexpr uint32_t fnv1a32(const char* data, size_t len) {
 	uint32_t hash = 2166136261u;
-
-	for (char c : str) {
-		hash ^= static_cast<uint8_t>(c);
+	for (size_t i = 0; i < len; i++) {
+		hash ^= static_cast<uint8_t>(data[i]);
 		hash *= 16777619u;
 	}
-
 	return hash;
 }
 

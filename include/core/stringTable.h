@@ -27,6 +27,8 @@ private:
 	struct Entry;
 	using Index = uint16;
 
+	[[nodiscard]] StringId insert(std::string_view sv, uint32 hash);
+
 	const Entry* getEntries() const;
 	Index*       getBuckets() const;
 

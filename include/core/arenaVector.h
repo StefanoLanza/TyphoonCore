@@ -41,7 +41,7 @@ public:
 		_size = n;
 	}
 
-	ArenaVector(Allocator& allocator, std::initializer_list<T> list) requires(std::is_copy_constructible_v<T>)
+	ArenaVector(ArenaAllocator& allocator, std::initializer_list<T> list) requires(std::is_copy_constructible_v<T>)
 	    : _allocator { &allocator }
 	    , _data { nullptr }
 	    , _size { 0 }
@@ -51,11 +51,31 @@ public:
 		_size = list.size();
 	}
 
-	// not copyable
-	ArenaVector(const ArenaVector&) = delete;
-	ArenaVector& operator=(const ArenaVector&) = delete;
+	// Copy: the new vector lives in the same arena as the source
+	ArenaVector(const ArenaVector& o) requires(std::is_copy_constructible_v<T>)
+	    : _allocator { o._allocator }
+	    , _data(nullptr)
+	    , _size(0)
+	    , _cap(0) {
+		reserve(o._size);
+		std::uninitialized_copy(o.data(), o.data() + o._size, _data);
+		_size = o._size;
+	}
 
-	ArenaVector(ArenaVector&& o)
+	// Copy-assign: elements are copied, this vector keeps its own allocator
+	ArenaVector& operator=(const ArenaVector& o) requires(std::is_copy_constructible_v<T>) {
+		if (this == &o) {
+			return *this;
+		}
+		destroyAll();
+		_size = 0;
+		reserve(o._size);
+		std::uninitialized_copy(o.data(), o.data() + o._size, _data);
+		_size = o._size;
+		return *this;
+	}
+
+	ArenaVector(ArenaVector&& o) noexcept
 	    : _allocator { o._allocator }
 	    , _data(o._data)
 	    , _size(o._size)
@@ -281,6 +301,7 @@ public:
 	void assign(_Iter first, _Iter last) {
 		assert(last >= first);
 		destroyAll();
+		_size = 0; // prevent a second destroyAll in reserve
 		const size_t newSize = static_cast<size_t>(std::distance(first, last));
 		if (newSize > _cap) {
 			reserve(grow_to(newSize));

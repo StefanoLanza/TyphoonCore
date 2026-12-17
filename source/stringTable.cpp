@@ -7,14 +7,17 @@
 
 namespace Typhoon {
 
+namespace {
+
+constexpr uint32 bucketCount = 256;
+}
+
 struct StringTable::Entry {
 	uint32 offs;
 	uint32 hash;
 	Index  next;
 	uint16 len;
 };
-
-constexpr uint32 bucketCount = 256;
 
 // Buffer layout is | buckets | entries -> ... <- strings |
 StringTable::StringTable(Allocator& allocator, size_t bufferSize)
@@ -41,12 +44,38 @@ bool StringTable::empty() const {
 }
 
 StringId StringTable::insert(std::string_view sv) {
+	return insert(sv, fnv1a32(sv.data(), sv.length()));
+}
+
+StringId StringTable::insertRef(StringRef strRef) {
+	return strRef.id ? strRef.id : insert(strRef.str, strRef.hash);
+}
+
+std::string_view StringTable::fetch(StringId strId) const {
+	assert(strId);
+	const Entry& e = getEntries()[strId.getValue()];
+	return { _buffer + e.offs, e.len };
+}
+
+std::string_view StringTable::fetchRef(StringRef strRef) const {
+	return strRef.str ? strRef.str : fetch(strRef.id);
+}
+
+bool StringTable::compare(StringId first, std::string_view second) const {
+	assert(first);
+	const Entry& e = getEntries()[first.getValue()];
+	if (e.len == second.length()) {
+		const char* str = _buffer + e.offs;
+		return (std::memcmp(str, second.data(), second.length()) == 0);
+	}
+	return false;
+}
+
+StringId StringTable::insert(std::string_view sv, uint32 hash) {
 	const uint32 len = (uint32)sv.length();
 	assert(len <= 255);
-	Index* buckets = getBuckets();
-	Entry* entries = reinterpret_cast<Entry*>(buckets + bucketCount);
-
-	const uint32 hash = FNVhash32(sv.data(), sv.length());
+	Index*       buckets = getBuckets();
+	Entry*       entries = reinterpret_cast<Entry*>(buckets + bucketCount);
 	const uint32 bucketIdx = hash % bucketCount;
 
 	// Search string
@@ -91,30 +120,6 @@ StringId StringTable::insert(std::string_view sv) {
 	buckets[bucketIdx] = static_cast<Index>(id);
 
 	return StringId { id };
-}
-
-StringId StringTable::insertRef(StringRef strRef) {
-	return strRef.id ? strRef.id : insert(strRef.str);
-}
-
-std::string_view StringTable::fetch(StringId strId) const {
-	assert(strId);
-	const Entry& e = getEntries()[strId.getValue()];
-	return { _buffer + e.offs, e.len };
-}
-
-std::string_view StringTable::fetchRef(StringRef strRef) const {
-	return strRef.str ? strRef.str : fetch(strRef.id);
-}
-
-bool StringTable::compare(StringId first, std::string_view second) const {
-	assert(first);
-	const Entry& e = getEntries()[first.getValue()];
-	if (e.len == second.length()) {
-		const char* str = _buffer + e.offs;
-		return (std::memcmp(str, second.data(), second.length()) == 0);
-	}
-	return false;
 }
 
 const StringTable::Entry* StringTable::getEntries() const {

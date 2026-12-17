@@ -81,7 +81,13 @@ public:
 		entry.nextFree = c_invalidIndex;
 
 		resources.emplace_back(std::move(resource));
-		slots.push_back(Slot { String { resourceName, allocator }, String { path, allocator }, bundleBit, hash32(resourceName), idx });
+		slots.push_back({
+		    String { resourceName, allocator },
+		    String { path, allocator },
+		    bundleBit,
+		    hash32(resourceName),
+		    idx,
+		});
 		return IdType::make(idx, entry.generation);
 	}
 
@@ -94,7 +100,7 @@ public:
 	[[nodiscard]] IdType findByName(std::string_view resourceName) const {
 		uint32 nameHash = hash32(resourceName);
 		for (uint32 i = 0; i < slots.size(); ++i) {
-			auto& slot = slots[i];
+			const Slot& slot = slots[i];
 			if (slot.nameHash == nameHash && slot.name == resourceName) {
 				return IdType::make(slot.idIndex, idTable[slot.idIndex].generation);
 			}

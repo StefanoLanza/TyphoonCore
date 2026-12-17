@@ -27,14 +27,14 @@ public:
 	}
 #endif
 
-	String(String&& rhs) {
+	String(String&& rhs) noexcept {
 		std::swap(storage, rhs.storage);
 	}
 
 	String(const String&) = delete;
 	String& operator=(const String&) = delete;
 
-	String& operator=(String&& rhs) {
+	String& operator=(String&& rhs) noexcept {
 		std::swap(storage, rhs.storage);
 		return *this;
 	}
@@ -77,7 +77,7 @@ private:
 		else {
 			ptr = reinterpret_cast<const char*>(storage);
 		}
-		return ptr;
+		return ptr; // not null terminated
 	}
 
 	void assign(const char* str, size_t len, Allocator& allocator) {
