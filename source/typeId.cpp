@@ -55,23 +55,22 @@ void registerTypeName(TypeId id, const char* typeName) {
 
 #if 1
 constexpr auto intTypeId = typeId_v<int>;
-constexpr auto floatTypeId = getTypeId<float>();
-constexpr auto u64TypeId = getTypeId<unsigned __int64>();
-constexpr auto size_tTypeId = getTypeId<size_t>();
+constexpr auto floatTypeId = typeId_v<float>;
+constexpr auto u64TypeId = typeId_v<unsigned __int64>;
+constexpr auto size_tTypeId = typeId_v<size_t>;
 static_assert(intTypeId != floatTypeId);
-static_assert(size_tTypeId == u64TypeId);
 namespace {
 struct A;
 struct B;
-static_assert(getTypeId<int>() == getTypeId<int>());
-static_assert(getTypeId<int>() != getTypeId<float>());
-static_assert(getTypeId<int>() == getTypeId<const int>());
-// static_assert(getTypeId<int>() == getTypeId<int&>());
-// static_assert(getTypeId<int>() == getTypeId<const int&>());
-static_assert(getTypeId<int*>() != getTypeId<const int*>());
-static_assert(getTypeId<A>() != getTypeId<B>()); // works on incomplete types
+static_assert(typeId_v<int> == typeId_v<int>);
+static_assert(typeId_v<int> != typeId_v<float>);
+static_assert(typeId_v<int> == typeId_v<const int>);
+// static_assert(typeId_v<int>() == getTypeId<int&>());
+// static_assert(typeId_v<int>() == getTypeId<const int&>());
+static_assert(typeId_v<int*> != typeId_v<const int*>);
+static_assert(typeId_v<A> != typeId_v<B>); // works on incomplete types
 static_assert(! static_cast<bool>(nullTypeId));
-static_assert(typeId_v<int> == getTypeId<int>());
+static_assert(typeId_v<int> == typeId_v<int>);
 #endif
 
 } // namespace

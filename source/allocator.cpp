@@ -133,6 +133,11 @@ void BufferAllocator::reset(void* offs) {
 	if (lastAlloc != offs) {
 		lastAlloc = nullptr;
 	}
+#ifndef NDEBUG
+	if (curr == buffer) {
+		++epoch;
+	}
+#endif
 }
 
 void* BufferAllocator::getOffset() const {
