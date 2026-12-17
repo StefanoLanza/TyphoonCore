@@ -104,7 +104,7 @@ public:
 /**
  * @brief Heap allocator implementation using malloc, free and realloc
  */
-class HeapAllocator final : public Allocator {
+class HeapAllocator : public Allocator {
 public:
 	void*  alloc(size_t size, size_t alignment) override;
 	void*  realloc(void* ptr, size_t currSize, size_t newSize, size_t alignment) override;
