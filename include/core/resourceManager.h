@@ -3,11 +3,11 @@
 #include <core/base.h>
 #include <core/guid.h>
 #include <core/hash.h>
-#include <core/heapVector.h>
 #include <core/resourceId.h>
 #include <core/resourceMetaData.h>
 #include <core/string.h>
 #include <core/uncopyable.h>
+#include <core/vector.h>
 
 #include <cassert>
 #include <functional>
@@ -281,13 +281,13 @@ private:
 	}
 
 public:
-	HeapAllocator&           allocator;
-	HeapVector<IdEntry>      idTable;   // sparse
-	HeapVector<ResourceType> resources; // hot, compact
-	HeapVector<Slot>         slots;     // cold, compact, same size as resources
-	uint32                   freeHead = c_invalidIndex;
-	GUID                     bundles[32] {};
-	int                      lastBundle = -1;
+	HeapAllocator&       allocator;
+	Vector<IdEntry>      idTable;   // sparse
+	Vector<ResourceType> resources; // hot, compact
+	Vector<Slot>         slots;     // cold, compact, same size as resources
+	uint32               freeHead = c_invalidIndex;
+	GUID                 bundles[32] {};
+	int                  lastBundle = -1;
 };
 
 } // namespace Typhoon

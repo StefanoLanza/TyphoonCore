@@ -24,6 +24,7 @@ public:
 	virtual uint32_t getEpoch() const = 0;
 	virtual void     check(const void* ptr, uint32_t ptrEpoch) = 0;
 #endif
+	virtual bool isArena() const = 0;
 
 	// Helpers
 	template <class T, bool zero = false>
@@ -94,6 +95,10 @@ public:
 	virtual void  reset() = 0;
 	virtual void  reset(void* offset) = 0;
 	virtual void* getOffset() const = 0;
+
+	bool isArena() const override {
+		return true;
+	}
 };
 
 /**
@@ -109,6 +114,9 @@ public:
 	uint32_t getEpoch() const override;
 	void     check(const void* ptr, uint32_t ptrEpoch) override;
 #endif
+	bool isArena() const override {
+		return false;
+	}
 };
 
 class BufferAllocator final : public ArenaAllocator {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "handle.h"
-#include <core/heapVector.h>
+#include <core/vector.h>
 #include <cstddef>
 #include <limits>
 
@@ -31,7 +31,7 @@ private:
 	};
 	static_assert(sizeof(Entry) == sizeof(uint32_t));
 
-	HeapVector<Entry> entries;
+	Vector<Entry> entries;
 	uint32_t          freeListHead;
 };
 
@@ -56,9 +56,9 @@ private:
 	void ensureSparseCapacity(uint32_t handleIndex);
 
 	// Handle index -> dense index.
-	HeapVector<Index> sparseToDense;
+	Vector<Index> sparseToDense;
 	// Dense index -> complete Handle.
-	HeapVector<uint32_t> denseToSparse;
+	Vector<uint32_t> denseToSparse;
 };
 
 } // namespace Typhoon

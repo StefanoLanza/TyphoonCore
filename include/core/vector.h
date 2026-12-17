@@ -1,8 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <type_traits>
 #include <version>
@@ -16,8 +20,8 @@ template <typename T>
 requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
 #endif
 
-    class ArenaVector {
-	static_assert(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>, "ArenaVector requires T to be move- or copy-constructible");
+class Vector {
+	static_assert(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>, "Vector requires T to be move- or copy-constructible");
 
 public:
 	using value_type = T;
@@ -25,34 +29,33 @@ public:
 	using iterator = T*;
 	using const_iterator = const T*;
 
-	explicit ArenaVector(ArenaAllocator& allocator)
+	explicit Vector(Allocator& allocator)
 	    : _allocator { &allocator }
 	    , _data(nullptr)
 	    , _size(0)
 	    , _cap(0) {
-	}
-	ArenaVector(ArenaAllocator& allocator, size_t n)
-	    : _allocator { &allocator }
-	    , _data(nullptr)
-	    , _size(0)
-	    , _cap(0) {
-		reserve(n);
-		std::uninitialized_value_construct(_data, _data + n);
-		_size = n;
 	}
 
-	ArenaVector(ArenaAllocator& allocator, std::initializer_list<T> list) requires(std::is_copy_constructible_v<T>)
+	explicit Vector(Allocator& allocator, size_t n)
 	    : _allocator { &allocator }
-	    , _data { nullptr }
-	    , _size { 0 }
+	    , _data(nullptr)
+	    , _size(0)
+	    , _cap(0) {
+		resize(n);
+	}
+
+	Vector(Allocator& allocator, std::initializer_list<T> list) requires(std::is_copy_constructible_v<T>)
+	    : _allocator { &allocator }
+	    , _data(nullptr)
+	    , _size(0)
 	    , _cap(0) {
 		reserve(list.size());
 		std::uninitialized_copy(list.begin(), list.end(), _data);
 		_size = list.size();
 	}
 
-	// Copy: the new vector lives in the same arena as the source
-	ArenaVector(const ArenaVector& o) requires(std::is_copy_constructible_v<T>)
+	// Copy constructor: the new vector uses the source's allocator
+	Vector(const Vector& o) requires(std::is_copy_constructible_v<T>)
 	    : _allocator { o._allocator }
 	    , _data(nullptr)
 	    , _size(0)
@@ -62,12 +65,12 @@ public:
 		_size = o._size;
 	}
 
-	// Copy-assign: elements are copied, this vector keeps its own allocator
-	ArenaVector& operator=(const ArenaVector& o) requires(std::is_copy_constructible_v<T>) {
+	// Copy assignment: elements are copied, this vector keeps its own allocator
+	Vector& operator=(const Vector& o) requires(std::is_copy_constructible_v<T>) {
 		if (this == &o) {
 			return *this;
 		}
-		destroyAll();
+		destroyElements();
 		_size = 0;
 		reserve(o._size);
 		std::uninitialized_copy(o.data(), o.data() + o._size, _data);
@@ -75,7 +78,7 @@ public:
 		return *this;
 	}
 
-	ArenaVector(ArenaVector&& o) noexcept
+	Vector(Vector&& o) noexcept
 	    : _allocator { o._allocator }
 	    , _data(o._data)
 	    , _size(o._size)
@@ -89,10 +92,11 @@ public:
 #endif
 	}
 
-	ArenaVector& operator=(ArenaVector&& o) {
+	Vector& operator=(Vector&& o) noexcept {
 		if (this != &o) {
 			assert(_allocator == o._allocator && "Move-assigning between vectors with different allocators");
-			destroyAll();
+			destroyElements();
+			freeStorage();
 			_data = o._data;
 			_size = o._size;
 			_cap = o._cap;
@@ -107,8 +111,9 @@ public:
 		return *this;
 	}
 
-	~ArenaVector() {
-		destroyAll();
+	~Vector() {
+		destroyElements();
+		freeStorage();
 	}
 
 	T& push_back(const T& v) {
@@ -127,82 +132,69 @@ public:
 		--_size;
 	}
 
+	void pop_front() {
+		erase(begin());
+	}
+
 	template <typename... Args>
 	T& emplace_back(Args&&... args) {
 		if (_size == _cap) {
-			grow();
+			reallocate(grow_to(_size + 1));
 		}
-#ifndef NDEBUG
 		debug();
-#endif
 		T* slot = ::new (_data + _size) T(std::forward<Args>(args)...);
 		++_size;
 		return *slot;
 	}
 
 	T& operator[](size_t i) {
-#ifndef NDEBUG
+		assert(i < _size);
 		debug();
-#endif
 		return _data[i];
 	}
 	const T& operator[](size_t i) const {
-#ifndef NDEBUG
+		assert(i < _size);
 		debug();
-#endif
 		return _data[i];
 	}
 
 	T& front() {
-#ifndef NDEBUG
+		assert(_size > 0);
 		debug();
-#endif
-		assert(_size);
 		return _data[0];
 	}
 	const T& front() const {
-#ifndef NDEBUG
+		assert(_size > 0);
 		debug();
-#endif
-		assert(_size);
 		return _data[0];
 	}
 
 	T& back() {
-#ifndef NDEBUG
-		debug();
-#endif
 		assert(_size > 0);
+		debug();
 		return _data[_size - 1];
 	}
-
 	const T& back() const {
-#ifndef NDEBUG
-		debug();
-#endif
 		assert(_size > 0);
+		debug();
 		return _data[_size - 1];
 	}
 
 	T* data() {
-#ifndef NDEBUG
 		debug();
-#endif
 		return _data;
 	}
 	const T* data() const {
-#ifndef NDEBUG
 		debug();
-#endif
 		return _data;
 	}
+
 	size_t size() const {
 		return _size;
 	}
 	size_t capacity() const {
 		return _cap;
 	}
-
 	bool empty() const {
 		return _size == 0;
 	}
@@ -218,9 +210,7 @@ public:
 		if (new_size > _cap) {
 			reserve(grow_to(new_size));
 		}
-#ifndef NDEBUG
 		debug();
-#endif
 		if (new_size > _size) {
 			std::uninitialized_value_construct(_data + _size, _data + new_size);
 		}
@@ -234,9 +224,7 @@ public:
 		if (new_size > _cap) {
 			reserve(grow_to(new_size));
 		}
-#ifndef NDEBUG
 		debug();
-#endif
 		if (new_size > _size) {
 			std::uninitialized_fill(_data + _size, _data + new_size, value);
 		}
@@ -253,13 +241,12 @@ public:
 	// erase range [first, last)
 	void erase(iterator first, iterator last) {
 		assert(first <= last && first >= _data && last <= _data + _size);
-		const size_t count = static_cast<size_t>(last - first);
+
+		size_t count = static_cast<size_t>(last - first);
 		if (count == 0) {
 			return;
 		}
-#ifndef NDEBUG
 		debug();
-#endif
 
 		iterator dst = first;
 		iterator src = last;
@@ -287,22 +274,26 @@ public:
 		_size -= count;
 	}
 
+	// Destroys the elements. Heap allocators keep their storage; arena
+	// allocators can't free individually, so the block is simply forgotten.
 	void clear() {
-		destroyAll();
-		_data = nullptr;
+		destroyElements();
 		_size = 0;
-		_cap = 0;
+		if (_allocator->isArena()) {
+			_data = nullptr;
+			_cap = 0;
 #ifndef NDEBUG
-		_epoch = 0;
+			_epoch = 0;
 #endif
+		}
 	}
 
-	template <class _Iter>
-	void assign(_Iter first, _Iter last) {
+	template <class Iter>
+	void assign(Iter first, Iter last) {
 		assert(last >= first);
-		destroyAll();
-		_size = 0; // prevent a second destroyAll in reserve
-		const size_t newSize = static_cast<size_t>(std::distance(first, last));
+		destroyElements();
+		_size = 0;
+		size_t newSize = static_cast<size_t>(std::distance(first, last));
 		if (newSize > _cap) {
 			reserve(grow_to(newSize));
 		}
@@ -323,6 +314,56 @@ public:
 		auto removed = static_cast<size_type>(std::distance(it, end()));
 		erase(it, end());
 		return removed;
+	}
+
+	template <typename... Args>
+	iterator emplace(const_iterator pos, Args&&... args) {
+		assert(pos >= _data && pos <= _data + _size);
+		size_t index = static_cast<size_t>(pos - _data);
+		return emplace_at(index, std::forward<Args>(args)...);
+	}
+
+	template <typename... Args>
+	iterator emplace_at(size_t index, Args&&... args) {
+		assert(index <= _size);
+		if (_size == _cap) {
+			reallocate(grow_to(_size + 1));
+		}
+		debug();
+
+		iterator insert_pos = _data + index;
+		iterator end_it = _data + _size;
+
+		if (insert_pos == end_it) {
+			::new (insert_pos) T(std::forward<Args>(args)...);
+		}
+		else if constexpr (std::is_trivially_copyable_v<T>) {
+			std::memmove(insert_pos + 1, insert_pos, static_cast<size_t>(end_it - insert_pos) * sizeof(T));
+			::new (insert_pos) T(std::forward<Args>(args)...);
+		}
+		else {
+			// Construct the new tail slot from the current last element (uninitialized -> move-construct).
+			::new (end_it) T(std::move(*(end_it - 1)));
+
+			// Shift everything else right by one via move-assignment (already-constructed slots).
+			for (iterator it = end_it - 1; it != insert_pos; --it) {
+				*it = std::move(*(it - 1));
+			}
+
+			// insert_pos now holds a moved-from value; overwrite it with the new element.
+			*insert_pos = T(std::forward<Args>(args)...);
+		}
+
+		++_size;
+		return insert_pos;
+	}
+
+	iterator insert(const_iterator pos, const T& value) requires(std::is_copy_constructible_v<T>) {
+		return emplace(pos, value);
+	}
+
+	iterator insert(const_iterator pos, T&& value) {
+		return emplace(pos, std::move(value));
 	}
 
 	// ---- iterators ----
@@ -354,8 +395,19 @@ private:
 		return n;
 	}
 
-	void grow() {
-		reallocate(grow_to(_size + 1));
+	// Releases the block (heap only) and forgets it. Arena blocks return to
+	// the arena on reset.
+	void freeStorage() {
+		if (_data && ! _allocator->isArena()) {
+			_allocator->free(_data, _cap * sizeof(T));
+		}
+		_data = nullptr;
+		_cap = 0;
+	}
+
+	void destroyElements() {
+		debug();
+		std::destroy(_data, _data + _size);
 	}
 
 	void reallocate(size_t new_cap) {
@@ -371,36 +423,30 @@ private:
 			assert(raw);
 			T* new_data = static_cast<T*>(raw);
 			std::uninitialized_move_n(_data, _size, new_data);
-			destroyAll();
-			_data = new_data; // old block returns to arena on arena reset
+			destroyElements();
+			freeStorage(); // heap: frees the old block; arena: block returns on reset
+			_data = new_data;
 		}
 
 		_cap = new_cap;
 #ifndef NDEBUG
-		_epoch = _allocator->getEpoch();
+		_epoch = _allocator->isArena() ? _allocator->getEpoch() : 0;
 #endif
 	}
 
-	void destroyAll() {
-#ifndef NDEBUG
-		debug();
-#endif
-		std::destroy(_data, _data + _size);
-	}
-
-#ifndef NDEBUG
 	void debug() const {
-		if (_data) {
+#ifndef NDEBUG
+		if (_data && _allocator->isArena()) {
 			_allocator->check(_data, _epoch);
 		}
-	}
 #endif
+	}
 
 private:
-	ArenaAllocator* _allocator;
-	T*              _data;
-	size_t          _size;
-	size_t          _cap;
+	Allocator* _allocator;
+	T*         _data;
+	size_t     _size;
+	size_t     _cap;
 #ifndef NDEBUG
 	uint32_t _epoch = 0;
 #endif
